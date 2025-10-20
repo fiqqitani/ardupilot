@@ -42,6 +42,7 @@
 #include "SIM_Temperature_TSYS01.h"
 #include "SIM_Temperature_TSYS03.h"
 #include "SIM_TeraRangerI2C.h"
+#include "SIM_TFS20L.h"
 #include "SIM_ToshibaLED.h"
 
 #include <signal.h>
@@ -122,6 +123,10 @@ static TeraRangerI2C terarangeri2c;
 static AS5600 as5600;  // AoA sensor
 #endif  // AP_SIM_AS5600_ENABLED
 
+#if AP_SIM_TFS20L_ENABLED
+static TFS20L tfs20l;  // Benewake TFS20L rangefinder
+#endif  // AP_SIM_TFS20L_ENABLED
+
 struct i2c_device_at_address {
     uint8_t bus;
     uint8_t addr;
@@ -130,6 +135,9 @@ struct i2c_device_at_address {
 #if AP_SIM_TERARANGERI2C_ENABLED
     { 0, 0x31, terarangeri2c },   // RNGFNDx_TYPE = 14, RNGFNDx_ADDR = 49
 #endif  // AP_SIM_TERARANGERI2C_ENABLED
+#if AP_SIM_TFS20L_ENABLED
+    { 0, 0x10, tfs20l },          // RNGFNDx_TYPE = 45, RNGFNDx_ADDR = 16
+#endif  // AP_SIM_TFS20L_ENABLED
 #if AP_SIM_MAXSONAR_I2C_XL_ENABLED
     { 0, 0x70, maxsonari2cxl },   // RNGFNDx_TYPE = 2, RNGFNDx_ADDR = 112
 #endif
