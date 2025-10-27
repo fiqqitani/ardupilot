@@ -1,4 +1,4 @@
-#!/usr/bin/env python
+#!/usr/bin/env python3
 
 '''Generates parameter metadata files suitable for consumption by
   ground control stations and various web services
@@ -242,6 +242,14 @@ libraries = list(libraries)
 alllibs = libraries[:]
 
 
+def all_vehicles(vehicle_list: list) -> bool:
+    return len(vehicle_list) and vehicle_list[0].lower() == "all-vehicles"
+
+
+def applicable_to_vehicle(vehicle: str, vehicle_list: list) -> bool:
+    return vehicle in vehicle_list or all_vehicles(vehicle_list)
+
+
 def process_library(vehicle, library, pathprefix=None):
     '''process one library'''
     paths = library.Path.split(',')
@@ -275,7 +283,7 @@ def process_library(vehicle, library, pathprefix=None):
                 for only_vehicle in only_vehicles_list:
                     if only_vehicle not in valid_truenames:
                         raise ValueError("Invalid only_vehicle %s" % only_vehicle)
-                if vehicle.name not in only_vehicles_list:
+                if not applicable_to_vehicle(vehicle.name, only_vehicles_list):
                     continue
             p = Parameter(library.name+param_name, current_file)
             debug(p.name + ' ')
@@ -317,22 +325,23 @@ def process_library(vehicle, library, pathprefix=None):
                                                                 field[2].strip())
                 only_for_vehicles = only_for_vehicles.split(",")
                 only_for_vehicles = [some_vehicle.strip() for some_vehicle in only_for_vehicles]
-                delta = set(only_for_vehicles) - set(truename_map.values())
-                if len(delta):
-                    error("Unknown vehicles (%s)" % delta)
+                if not all_vehicles(only_for_vehicles):
+                    delta = set(only_for_vehicles) - set(truename_map.values())
+                    if len(delta):
+                        error("Unknown vehicles (%s)" % delta)
                 debug("field_name=%s vehicle=%s field[1]=%s only_for_vehicles=%s\n" %
                       (field_name, vehicle.name, field[1], str(only_for_vehicles)))
                 if field_name not in known_param_fields:
                     error(f"tagged param: unknown parameter metadata field '{field_name}'")
                     continue
-                if vehicle.name not in only_for_vehicles:
+                if not applicable_to_vehicle(vehicle.name, only_for_vehicles):
                     if len(only_for_vehicles) and field_name in documentation_tags_which_are_comma_separated_nv_pairs:
                         seen_values_or_bitmask_for_other_vehicle = True
                     continue
 
                 append_value = False
                 if field_name in documentation_tags_which_are_comma_separated_nv_pairs:
-                    if vehicle.name in only_for_vehicles:
+                    if applicable_to_vehicle(vehicle.name, only_for_vehicles):
                         if seen_values_or_bitmask_for_this_vehicle:
                             append_value = hasattr(p, field_name)
                         seen_values_or_bitmask_for_this_vehicle = True
@@ -570,8 +579,15 @@ def validate(param, is_library=False):
         for i in valueList:
             i = i.replace(" ", "")
             values.append(i.partition(":")[0])
+
+        # Make sure all values are numbers
+        for value in values:
+            if not is_number(value):
+                error("Value not number: \"%s\"" % value)
+
         if (len(values) != len(set(values))):
             error("Duplicate values found" + str({x for x in values if values.count(x) > 1}))
+
     # Validate units
     if (hasattr(param, "Units")):
         if (param.__dict__["Units"] != "") and (param.__dict__["Units"] not in known_units):
@@ -581,9 +597,34 @@ def validate(param, is_library=False):
         if param.User.strip() not in ["Standard", "Advanced"]:
             error("unknown user (%s)" % param.User.strip())
 
+    # Validate description
     if (hasattr(param, "Description")):
         if not param.Description or not param.Description.strip():
             error("Empty Description (%s)" % param)
+
+    # Check range and values don't contradict one another
+    if (hasattr(param, "Range") and hasattr(param, "Values")):
+        # Get the min and max of values
+        valueList = param.__dict__["Values"].split(",")
+        values = [float(v.replace(" ", "").partition(":")[0]) for v in valueList]
+        minValue = min(values)
+        maxValue = max(values)
+
+        # Get min and max range
+        rangeValues = param.__dict__["Range"].split(" ")
+        minRange = float(rangeValues[0])
+        maxRange = float(rangeValues[1])
+
+        # Check values are within range
+        if minValue < minRange:
+            error("Range of %f to %f and value of: %f" % (minRange, maxRange, minValue))
+        if maxValue > maxRange:
+            error("Range of %f to %f and value of: %f" % (minRange, maxRange, maxValue))
+
+    # Validate increment
+    if (hasattr(param, "Increment")):
+        if not is_number(param.Increment):
+            error("Increment not number: \"%s\"" % param.Increment)
 
     required_fields = required_param_fields
     if is_library:
