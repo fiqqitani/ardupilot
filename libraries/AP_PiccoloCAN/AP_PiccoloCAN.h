@@ -23,6 +23,8 @@
 #include <AP_Param/AP_Param.h>
 #include <AP_ESC_Telem/AP_ESC_Telem_Backend.h>
 
+#include "AP_PiccoloCAN_config.h"
+#include "AP_PiccoloCAN_Device.h"
 #include "AP_PiccoloCAN_Device.h"
 #include "AP_PiccoloCAN_ESC.h"
 #include "AP_PiccoloCAN_ECU.h"

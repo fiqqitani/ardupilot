@@ -21,9 +21,8 @@
 #include <AP_HAL/AP_HAL.h>
 #include <AP_CANManager/AP_CANManager.h>
 
-#ifndef HAL_PICCOLO_CAN_ENABLE
-#define HAL_PICCOLO_CAN_ENABLE HAL_NUM_CAN_IFACES
-#endif
+#include "AP_PiccoloCAN_config.h"
+
 
 #if HAL_PICCOLO_CAN_ENABLE
 

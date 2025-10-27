@@ -19,4 +19,6 @@
 #pragma once
 
 #include <AP_CANManager/AP_CANManager.h>
+
+#include "AP_PiccoloCAN_config.h"
 #include "AP_PiccoloCAN_Device.h"

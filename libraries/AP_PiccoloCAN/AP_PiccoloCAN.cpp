@@ -634,7 +634,7 @@ bool AP_PiccoloCAN::handle_ecu_message(AP_HAL::CANFrame &frame)
 
 bool AP_PiccoloCAN::handle_cortex_message(AP_HAL::CANFrame &frame)
 {
-#if HAL_GENERATOR_ENABLED && AP_GENERATOR_CORTEX_ENABLED
+#if AP_GENERATOR_CORTEX_ENABLED
     // Get the generator instance
     AP_Generator_Cortex* gen = AP_Generator_Cortex::get_instance();
 
