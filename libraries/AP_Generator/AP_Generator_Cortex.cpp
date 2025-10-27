@@ -18,9 +18,11 @@
 #pragma GCC optimize("Os")
 
 #include "AP_Generator_config.h"
-#include "AP_Generator_Cortex.h"
 
-#if HAL_GENERATOR_ENABLED && AP_GENERATOR_CORTEX_ENABLED
+#if AP_GENERATOR_CORTEX_ENABLED
+
+#include "AP_Generator_Cortex.h"
+#include <AP_PiccoloCAN/AP_PiccoloCAN_Device.h>
 
 #include <AP_Logger/AP_Logger.h>
 #include <GCS_MAVLink/GCS.h>
@@ -42,7 +44,6 @@ void AP_Generator_Cortex::init()
 }
 
 
-#if HAL_PICCOLO_CAN_ENABLE
 // Decode received CAN frame    
 bool AP_Generator_Cortex::handle_message(AP_HAL::CANFrame &frame, AP_PiccoloCAN& can_iface)
 {
@@ -69,7 +70,6 @@ bool AP_Generator_Cortex::handle_message(AP_HAL::CANFrame &frame, AP_PiccoloCAN&
 
     return true;
 }
-#endif // HAL_PICCOLO_CAN_ENABLE
 
 
 void AP_Generator_Cortex::update()
@@ -84,12 +84,10 @@ void AP_Generator_Cortex::update()
         }
     }
 
-#if HAL_PICCOLO_CAN_ENABLE
     // Update internal readings
     _voltage = telemetry.generator.voltage;
     _current = telemetry.generator.current;
     _rpm = (uint16_t) abs(telemetry.generator.rpm);
-#endif // HAL_PICCOLO_CAN_ENABLE
 
     update_frontend();
 }
@@ -97,8 +95,6 @@ void AP_Generator_Cortex::update()
 
 bool AP_Generator_Cortex::pre_arm_check(char *failmsg, uint8_t failmsg_len) const
 {
-#if HAL_PICCOLO_CAN_ENABLE
-
     if (!is_connected()) {
         snprintf(failmsg, failmsg_len, "Generator is not connected");
         return false;
@@ -115,18 +111,11 @@ bool AP_Generator_Cortex::pre_arm_check(char *failmsg, uint8_t failmsg_len) cons
     }
 
     return true;
-
-#else
-    snprintf(failmsg, failmsg_len, "PiccoloCAN support not enabled");
-    return false;
-#endif // !HAL_PICCOLO_CAN_ENABLE
-
 }
 
 
 void AP_Generator_Cortex::send_generator_status(const GCS_MAVLINK &channel)
 {
-#if HAL_PICCOLO_CAN_ENABLE
     uint64_t status_flags = 0;
 
     if (!is_connected()) {
@@ -144,18 +133,24 @@ void AP_Generator_Cortex::send_generator_status(const GCS_MAVLINK &channel)
     }
     
     switch (status.mode) {
+        case CORTEX_MODE_BOOTUP:
+            break;
         case CORTEX_MODE_STANDBY:
             status_flags |= MAV_GENERATOR_STATUS_FLAG_IDLE;
             if (status.readyToRun) {
                 status_flags |= MAV_GENERATOR_STATUS_FLAG_READY;
             }
             break;
+        case CORTEX_MODE_PREFLIGHT:
+            break;
+        case CORTEX_MODE_CRANKING:
+            break;
+        case CORTEX_MODE_RESERVED:
+            break;
         case CORTEX_MODE_RUNNING:
                 if (telemetry.generator.current <= 0.05f) {
                     status_flags |= MAV_GENERATOR_STATUS_FLAG_GENERATING;
                 }
-            break;
-        default:
             break;
     }
 
@@ -211,7 +206,6 @@ void AP_Generator_Cortex::send_generator_status(const GCS_MAVLINK &channel)
         telemetry.controller.runTime,
         0  // time until maintenance (not supported)
     );
-#endif // HAL_PICCOLO_CAN_ENABLE
 }
 
 
@@ -223,38 +217,6 @@ bool AP_Generator_Cortex::is_connected(void) const
 }
 
 
-bool AP_Generator_Cortex::is_inhibited(void) const
-{
-#if HAL_PICCOLO_CAN_ENABLE
-    return telemetry.status.status.inhibited;
-#else
-    // Fallback in the case that PiccoloCAN support is not enabled
-    return false;
-#endif // HAL_PICCOLO_CAN_ENABLE
-}
-
-
-bool AP_Generator_Cortex::is_ready(void) const
-{
-#if HAL_PICCOLO_CAN_ENABLE
-    return is_connected() && telemetry.status.status.readyToRun;
-#else
-    // Fallback in the case that PiccoloCAN support is not enabled
-    return false;
-#endif // HAL_PICCOLO_CAN_ENABLE
-}
-
-
-bool AP_Generator_Cortex::healthy() const
-{
-    if (!is_connected()) {
-        return false;
-    }
-
-    return true;
-}
-
-#if HAL_PICCOLO_CAN_ENABLE
 int16_t AP_Generator_Cortex::rectifierTemperature(void) const
 {
     const Cortex_TelemetryController_t &controller = telemetry.controller;
@@ -263,12 +225,11 @@ int16_t AP_Generator_Cortex::rectifierTemperature(void) const
     return controller.rectifierTemperature > controller.regulatorTemperature ?
         controller.rectifierTemperature : controller.regulatorTemperature;
 }
-#endif // HAL_PICCOLO_CAN_ENABLE
 
 
 bool AP_Generator_Cortex::send_message(AP_HAL::CANFrame &frame)
 {
-#if HAL_PICCOLO_CAN_ENABLE
+
     if (_can_iface == nullptr) {
         return false;
     }
@@ -282,19 +243,13 @@ bool AP_Generator_Cortex::send_message(AP_HAL::CANFrame &frame)
     frame.id |= (_can_device_type << 8) & 0xFF00;
 
     return _can_iface->write_frame(frame, 1000);
-#else
-    // PiccoloCAN interface not supported
-    return false;
-#endif // HAL_PICCOLO_CAN_ENABLE
 }
 
 
 // Send the "standby" command to the Cortex generator
 bool AP_Generator_Cortex::stop(void)
 {
-#if HAL_PICCOLO_CAN_ENABLE
     // Note: If the engine is not also disabled, the generator may restart automatically
-
     if (!is_connected()) {
         return false;
     }
@@ -303,17 +258,12 @@ bool AP_Generator_Cortex::stop(void)
 
     encodeCortex_StandbyPacket(&txFrame);
     return send_message(txFrame);
-#else
-    // PiccoloCAN interface not supported
-    return false;
-#endif // HAL_PICCOLO_CAN_ENABLE
 }
 
 
 // Send the "preflight" command to the Cortex generator
 bool AP_Generator_Cortex::idle(void)
 {
-#if HAL_PICCOLO_CAN_ENABLE
     if (!is_connected()) {
         return false;
     }
@@ -323,17 +273,12 @@ bool AP_Generator_Cortex::idle(void)
     encodeCortex_PreflightPacket(&txFrame);
 
     return send_message(txFrame);
-#else
-    // PiccoloCAN interface not supported
-    return false;
-#endif // HAL_PICCOLO_CAN_ENABLE
 }
 
 
 // Send the "crank engine" command to the Cortex generator
 bool AP_Generator_Cortex::run(void)
 {
-#if HAL_PICCOLO_CAN_ENABLE
     if (!is_connected()) {
         return false;
     }
@@ -343,10 +288,6 @@ bool AP_Generator_Cortex::run(void)
     encodeCortex_StartCrankingPacket(&txFrame);
 
     return send_message(txFrame);
-#else
-    // PiccoloCAN interface not supported
-    return false;
-#endif // HAL_PICCOLO_CAN_ENABLE
 }
 
 #endif // AP_GENERATOR_CORTEX_ENABLED

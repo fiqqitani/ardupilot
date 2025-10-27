@@ -109,8 +109,6 @@ const char* CortexOperationModes_EnumLabel(int value)
         return "CORTEX_MODE_RESERVED";
     case CORTEX_MODE_RUNNING:
         return "CORTEX_MODE_RUNNING";
-    case CORTEX_MODE_NUM_MODES:
-        return "CORTEX_MODE_NUM_MODES";
     }
 }
 

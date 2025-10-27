@@ -18,13 +18,13 @@
 #pragma once
 
 #include "AP_Generator_config.h"
-#include <AP_PiccoloCAN/AP_PiccoloCAN.h>
 
-#if HAL_GENERATOR_ENABLED && AP_GENERATOR_CORTEX_ENABLED
+#if AP_GENERATOR_CORTEX_ENABLED
 
 #include "AP_Generator_Backend.h"
 #include <AP_Common/AP_Common.h>
 #include <AP_Logger/AP_Logger_config.h>
+#include <AP_PiccoloCAN/AP_PiccoloCAN.h>
 #include <AP_PiccoloCAN/AP_PiccoloCAN_Device.h>
 #include <AP_PiccoloCAN/piccolo_protocol/CortexPackets.h>
 #include <stdint.h>
@@ -61,22 +61,31 @@ public:
     void update_frontend_readings(void);
 
     bool is_connected(void) const;
-    bool is_inhibited(void) const;
-    bool is_ready(void) const;
+
+    bool is_inhibited(void) const {
+        return telemetry.status.status.inhibited;
+    }
+
+    bool is_ready(void) const {
+        return is_connected() && telemetry.status.status.readyToRun;
+    }
 
     // healthy returns true if the generator is not present, or it is
     // present, providing telemetry and not indicating an errors.
-    bool healthy() const override;
+    bool healthy() const override {
+        return is_connected();
+    }
 
     static AP_Generator_Cortex* get_instance(void)
     {
         return _singleton;
     }
 
+    bool handle_message(AP_HAL::CANFrame &frame, AP_PiccoloCAN &can_iface);
+
 private:
     static AP_Generator_Cortex* _singleton;
 
-#if HAL_PICCOLO_CAN_ENABLE
     // Internal data structures for received telemetry
     struct CortexTelemetry_t {
         Cortex_TelemetryStatus_t status;
@@ -97,18 +106,12 @@ private:
 
     int16_t rectifierTemperature(void) const;
 
-    bool handle_message(AP_HAL::CANFrame &frame, AP_PiccoloCAN &can_iface);
-
     // Pointer to the CAN interface used to communicate with the generator
-    AP_PiccoloCAN* _can_iface = nullptr;
+    AP_PiccoloCAN* _can_iface;
 
     // CAN device type
-    uint16_t _can_device_type = 0;
+    uint16_t _can_device_type;
     uint8_t _can_device_id = 0xFF;
-
-    friend class AP_PiccoloCAN;
-
-#endif // HAL_PICCOLO_CAN_ENABLE
 
     // Last telemetry reading from the generator
     uint32_t last_reading_ms;
@@ -117,11 +120,6 @@ private:
     bool connected;
 
     bool send_message(AP_HAL::CANFrame &frame);
-
-#if HAL_PICCOLO_CAN_ENABLE
-
-
-#endif // HAL_PICCOLO_CAN_ENABLE
 };
 
 #endif // AP_GENERATOR_CORTEX_ENABLED

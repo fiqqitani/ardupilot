@@ -93,7 +93,6 @@ typedef enum
     CORTEX_MODE_CRANKING = 0x03,  //!< Engine cranking mode
     CORTEX_MODE_RESERVED = 0x04,  //!< Reserved value
     CORTEX_MODE_RUNNING = 0x05,   //!< Auto-running mode
-    CORTEX_MODE_NUM_MODES         //!< Number of available modes
 } CortexOperationModes;
 
 //! \return the label of a 'CortexOperationModes' enum entry, based on its value
