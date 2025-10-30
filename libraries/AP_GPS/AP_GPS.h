@@ -258,7 +258,9 @@ public:
     void update(void);
 
     // Pass mavlink data to message handlers (for MAV type)
+
     void handle_msg(mavlink_channel_t chan, const mavlink_message_t &msg);
+
 #if HAL_MSP_GPS_ENABLED
     void handle_msp(const MSP::msp_gps_data_message_t &pkt);
 #endif
@@ -496,10 +498,12 @@ public:
     void lock_port(uint8_t instance, bool locked);
 
     //MAVLink Status Sending
+
     void send_mavlink_gps_raw(mavlink_channel_t chan);
     void send_mavlink_gps2_raw(mavlink_channel_t chan);
 
     void send_mavlink_gps_rtk(mavlink_channel_t chan, uint8_t inst);
+
 
     // Returns true if there is an unconfigured GPS, and provides the instance number of the first non configured GPS
     bool first_unconfigured_gps(uint8_t &instance) const WARN_IF_UNUSED;
@@ -745,8 +749,10 @@ private:
     } rtcm_stats;
 
     // re-assemble GPS_RTCM_DATA message
-    void handle_gps_rtcm_data(mavlink_channel_t chan, const mavlink_message_t &msg);
-    void handle_gps_inject(const mavlink_message_t &msg);
+
+        void handle_gps_rtcm_data(mavlink_channel_t chan, const mavlink_message_t &msg);
+        void handle_gps_inject(const mavlink_message_t &msg);
+
 
     //Inject a packet of raw binary to a GPS
     void inject_data(uint8_t instance, const uint8_t *data, uint16_t len);
@@ -802,7 +808,9 @@ private:
         uint8_t sent_idx;
         uint16_t seen_mav_channels;
     } rtcm;
-    bool parse_rtcm_injection(mavlink_channel_t chan, const mavlink_gps_rtcm_data_t &pkt);
+
+        bool parse_rtcm_injection(mavlink_channel_t chan, const mavlink_gps_rtcm_data_t &pkt);
+
 #endif
 
     void convert_parameters();
